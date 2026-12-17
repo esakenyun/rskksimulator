@@ -1,6 +1,9 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { LAYOUT, buildCorridorPath, type AnchorKey } from '@/data/layout'
 import {
+  ALL_SCENARIO_PRESETS,
   BPJS_SCENARIO_PRESETS,
   UMUM_SCENARIO_PRESETS,
   buildPhase0Steps,
@@ -269,6 +272,33 @@ describe('RSKK Simulator End-to-End Journey Flows (Phases 0–5)', () => {
 
     journey.jumpToStage('penunjang')
     expect(journey.currentStep.value.stage).toBe('penunjang')
+  })
+
+  it('attaches an existing MP3 audio file and dialogue to 100% of steps across all BPJS & Umum flows', () => {
+    const audioDir = resolve(process.cwd(), 'public/audio')
+    const extraScenarios = [
+      ...ALL_SCENARIO_PRESETS.map((p) => p.scenario),
+      {
+        ...UMUM_SCENARIO_PRESETS[0].scenario,
+        diagnostics: ['LAB', 'RADIOLOGY'] as ('LAB' | 'RADIOLOGY')[],
+        diagnosticsResult: 'PENDING' as const,
+      },
+      {
+        ...BPJS_SCENARIO_PRESETS[0].scenario,
+        disposition: 'OUT_OF_SCOPE' as const,
+      },
+    ]
+
+    for (const sc of extraScenarios) {
+      for (const step of buildSteps(sc)) {
+        expect(step.dialogue, `Step ${step.id} missing dialogue`).toBeTruthy()
+        expect(step.audioFile, `Step ${step.id} missing audioFile`).toBeTruthy()
+        expect(
+          existsSync(resolve(audioDir, step.audioFile!)),
+          `Missing MP3 file: public/audio/${step.audioFile}`,
+        ).toBe(true)
+      }
+    }
   })
 
   it('computes shortest angular delta cleanly across -PI/PI wrap', () => {

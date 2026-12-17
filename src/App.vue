@@ -58,6 +58,7 @@ const playCurrentAudio = () => {
 }
 
 const replayAudio = () => {
+  narration.unlock()
   if (!narration.isAudioEnabled.value) {
     narration.toggleAudio()
   }
@@ -87,7 +88,27 @@ const handleSceneDialogue = (payload: DialoguePayload | null) => {
 }
 
 const handleStartFlow = () => {
+  // Synchronously unlock Web Audio on iOS Safari & Android Chrome inside click gesture!
+  narration.unlock()
+  // Preload all MP3 audio clips for the active journey so playback is instant on mobile
+  const files = journey.steps.value.map((s) => s.audioFile).filter((f): f is string => Boolean(f))
+  narration.preload(files)
   journey.startFlow()
+}
+
+const handleNext = () => {
+  narration.unlock()
+  journey.next()
+}
+
+const handleBack = () => {
+  narration.unlock()
+  journey.back()
+}
+
+const handleToggleAutoplay = () => {
+  narration.unlock()
+  journey.toggleAutoplay()
 }
 
 const handleOpenPicker = () => {
@@ -116,12 +137,20 @@ const handleKeydown = (e: KeyboardEvent) => {
   }
 }
 
+const handleFirstPointer = () => {
+  narration.unlock()
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('pointerdown', handleFirstPointer, { passive: true })
+  window.addEventListener('touchstart', handleFirstPointer, { passive: true })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('pointerdown', handleFirstPointer)
+  window.removeEventListener('touchstart', handleFirstPointer)
   narration.stop()
 })
 </script>
@@ -421,7 +450,7 @@ onBeforeUnmount(() => {
                   :disabled="journey.isFirstStep.value"
                   aria-label="Langkah sebelumnya"
                   class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
-                  @click="journey.back()"
+                  @click="handleBack"
                 >
                   <ArrowLeft class="h-4 w-4" />
                 </button>
@@ -431,7 +460,7 @@ onBeforeUnmount(() => {
                   type="button"
                   aria-label="Langkah selanjutnya"
                   class="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#0C5278] active:scale-[0.99] cursor-pointer"
-                  @click="journey.next()"
+                  @click="handleNext"
                 >
                   <span>Lanjut</span>
                   <ArrowRight class="h-4 w-4" />
@@ -458,7 +487,7 @@ onBeforeUnmount(() => {
                       ? 'border-[#0891B2] bg-[#E8F2F7] text-[#0C5278]'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   "
-                  @click="journey.toggleAutoplay()"
+                  @click="handleToggleAutoplay"
                 >
                   <Pause v-if="journey.isAutoplay.value" class="h-4 w-4" />
                   <Play v-else class="h-4 w-4" />
